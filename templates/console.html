@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ tab }} · Digital Trap</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/live.js"></script>
+</head>
+<body>
+{% macro csrf() -%}<input type="hidden" name="csrf" value="{{ session.csrf }}">{%- endmacro %}
+
+<header>
+  <b>Digital Trap</b>
+  <nav>
+    {% for t in ['Overview', 'Decoys', 'Events'] %}
+      <a href="/?tab={{ t }}" class="{{ 'selected' if tab == t }}">{{ t }}</a>
+    {% endfor %}
+  </nav>
+  <form method="post" action="/logout">
+    {{ csrf() }}
+    <button class="quiet">Lock console</button>
+  </form>
+</header>
+
+<main data-total="{{ total }}" data-pending="{{ pending }}" data-active="{{ active }}" data-retired="{{ retired }}">
+  <div class="bar">
+    <small>LOCAL SECURITY LAB</small>
+    <div class="status-pills">
+      <span id="chain-badge" class="{{ 'chain-ok' if chain.valid else 'chain-bad' }}">
+        {% if chain.valid %}
+          Audit chain OK ({{ chain.checked }})
+        {% else %}
+          Audit chain broken at event #{{ chain.broken_event_id }}
+        {% endif %}
+      </span>
+      <button type="button" id="verify-btn" class="quiet small-btn">Verify chain</button>
+      <span id="live">Monitoring localhost</span>
+    </div>
+  </div>
+
+  <h1>
+    {% if tab == 'Overview' %}Detection overview
+    {% elif tab == 'Decoys' %}Decoy registry
+    {% else %}Event log{% endif %}
+  </h1>
+
+  <a id="alert" href="/?tab=Events" role="status" hidden></a>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+
+  {% if artifact %}
+    <section class="notice">
+      <h2>Decoy ready</h2>
+      <p>This is the only time the raw token is shown. Only its SHA-256 hash is saved in SQLite. {{ artifact.hint }}</p>
+      <div class="bar">
+        <code id="url">{{ artifact.url }}</code>
+        <div class="actions">
+          <button type="button" id="copy">Copy URL</button>
+          <a href="{{ artifact.url }}" target="_blank" rel="noopener noreferrer">Open test link ↗</a>
+          {% if artifact.filename %}
+            <a class="dl" href="/traps/download">Download {{ artifact.filename }} ↓</a>
+          {% endif %}
+        </div>
+      </div>
+      {% if artifact.content %}
+        <pre class="snippet">{{ artifact.content }}</pre>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if tab == 'Overview' %}
+    <section class="metrics">
+      <div><strong>{{ active }}</strong>Active decoys</div>
+      <div><strong>{{ total }}</strong>Total hits</div>
+      <div class="{{ 'attention' if pending }}"><strong>{{ pending }}</strong>Awaiting review</div>
+      <div><strong>{{ chain.tip if chain.valid else 'BROKEN' }}</strong>Chain tip (SHA-256)</div>
+    </section>
+  {% endif %}
+
+  {% if tab != 'Events' %}
+    <form class="new" method="post" action="/traps">
+      {{ csrf() }}
+      <label>
+        Decoy name
+        <input name="label" required maxlength="80" placeholder="Example: Q4 Budget draft" autocomplete="off">
+      </label>
+      <label>
+        Local placement
+        <input name="placement" required maxlength="100" placeholder="Example: Sandbox / Finance" autocomplete="off">
+      </label>
+      <label class="narrow">
+        Type
+        <select name="kind">
+          <option value="url">Secret URL</option>
+          <option value="env">.env Credentials</option>
+          <option value="document">HTML Beacon</option>
+          <option value="api_key">API Endpoint</option>
+        </select>
+      </label>
+      <label class="narrow">
+        Severity
+        <select name="severity">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+      </label>
+      <label class="narrow">
+        Expires
+        <select name="ttl">
+          <option value="none">Never</option>
+          <option value="24h">24 hours</option>
+          <option value="7d">7 days</option>
+          <option value="30d">30 days</option>
+        </select>
+      </label>
+      <button>+ Create decoy</button>
+    </form>
+  {% endif %}
+
+  {% if tab == 'Decoys' %}
+    <div class="bar">
+      <h2>All decoys</h2>
+      <span>{{ active }} active / {{ retired }} inactive</span>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Severity</th>
+            <th>Placement</th>
+            <th>Hits</th>
+            <th>Last hit (UTC)</th>
+            <th>State</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in traps %}
+            <tr>
+              <td><small>#{{ t.id }}</small> {{ t.label }}</td>
+              <td>{{ kind_labels[t.kind] }}</td>
+              <td><span class="sev sev-{{ t.severity }}">{{ t.severity }}</span></td>
+              <td>{{ t.placement }}</td>
+              <td>{{ t.hits }}</td>
+              <td>{{ t.last_hit | utc if t.last_hit else '—' }}</td>
+              <td>{{ t.state }}</td>
+              <td>
+                {% if t.state == 'Active' %}
+                  <form method="post" action="/retire/{{ t.id }}">
+                    {{ csrf() }}
+                    <button class="quiet">Revoke</button>
+                  </form>
+                {% elif t.revoked %}
+                  {{ t.revoked | utc }} UTC
+                {% else %}
+                  {{ t.expires | utc }} UTC
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="8">Create a decoy above to start monitoring.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="bar">
+      <h2>
+        {{ 'Latest activity' if tab == 'Overview' else 'All events' }}
+        {% if pending %}<em>{{ pending }} unreviewed</em>{% endif %}
+      </h2>
+      <div class="actions">
+        <a href="/export">Export CSV ↓</a>
+        <a href="/export.json">Export JSON + chain ↓</a>
+      </div>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>UTC time</th>
+            <th>Decoy</th>
+            <th>Placement</th>
+            <th>Method</th>
+            <th>Chain hash</th>
+            <th>Review</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in events %}
+            <tr>
+              <td>{{ e.observed | utc }}</td>
+              <td>
+                <small>#{{ e.trap_id }}</small> {{ e.label }}
+                <span class="sev sev-{{ e.severity }}">{{ e.severity }}</span>
+              </td>
+              <td>{{ e.placement }}</td>
+              <td><code>{{ e.method }}</code></td>
+              <td><code>{{ e.short_hash }}</code></td>
+              <td>
+                {% if e.reviewed %}
+                  {{ e.decision }}
+                  {% if e.note %}<small>{{ e.note }}</small>{% endif %}
+                {% else %}
+                  <form action="/review/{{ e.id }}" method="post">
+                    {{ csrf() }}
+                    <select name="decision" aria-label="Classification" required>
+                      <option value="">Classify hit</option>
+                      <option>Expected test</option>
+                      <option>Automated preview</option>
+                      <option>Investigate</option>
+                    </select>
+                    <input name="note" maxlength="200" placeholder="Optional note" autocomplete="off">
+                    <button>Review</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6">No hits recorded yet. Opening an active decoy link will log an event here.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  <footer>
+    Local security lab only. A hit can come from a link preview or retry — verify context before treating it as an intrusion.
+  </footer>
+</main>
+</body>
+</html>

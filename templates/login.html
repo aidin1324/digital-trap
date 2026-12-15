@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Operator access · Digital Trap</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <main class="login">
+    <small>LOCAL SECURITY LAB</small>
+    <h1>Digital Trap</h1>
+    <p>Enter the local operator key printed in the terminal.</p>
+
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <label>
+        Operator key
+        <input type="password" name="key" required autocomplete="off">
+      </label>
+      <button>Open console</button>
+    </form>
+
+    {% if locked %}
+      <p role="alert">Too many failed attempts. Wait {{ locked }}s before trying again.</p>
+    {% elif invalid %}
+      <p role="alert">Key did not match ({{ remaining }} attempt(s) left before cooldown).</p>
+    {% endif %}
+  </main>
+</body>
+</html>

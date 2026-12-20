@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Digital Trap: one quiet tripwire</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/deck.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="logo" href="#opening">Digital Trap</a>
+  <button type="button" class="pill" id="about-open">Simulation · offline demo</button>
+  <nav class="chapters" aria-label="Chapters">
+    <a href="#opening">Opening</a>
+    <a href="#decoys">Decoys</a>
+    <a href="#privacy">Evidence</a>
+    <a href="#chain">Audit chain</a>
+    <a href="#defenses">Defenses</a>
+    <a href="#end">End</a>
+  </nav>
+  <div class="pager">
+    <button type="button" id="previous" aria-label="Previous chapter" title="Page Up">‹</button>
+    <button type="button" id="next" aria-label="Next chapter" title="Page Down">›</button>
+  </div>
+</header>
+
+<main>
+  <section class="chapter" id="opening">
+    <div class="opening-head">
+      <h1>One quiet tripwire.</h1>
+      <p class="lede">
+        Digital Trap plants files that nobody has a reason to use. When someone follows the link
+        inside, the defender gets an alert and the visitor gets an ordinary error.
+        <span>Honeytoken intrusion detection, AUCA Information Security final project.</span>
+      </p>
+    </div>
+
+    <div class="stage" id="stage">
+      <svg class="wires" id="stage-wires" aria-hidden="true"></svg>
+
+      <div class="folder">
+        <p class="folder-tab">Sandbox / Finance</p>
+        <div class="folder-body" id="folder-body">
+          <button type="button" class="file" data-file="Q3-Report.pdf">
+            <span class="file-icon"></span>Q3-Report.pdf
+          </button>
+          <button type="button" class="file" data-file="Team-Schedule.xlsx">
+            <span class="file-icon"></span>Team-Schedule.xlsx
+          </button>
+          <button type="button" class="file" data-file="Q4-Budget-Draft.env" id="decoy-file">
+            <span class="file-icon"></span>Q4-Budget-Draft.env
+            <span class="trap-mark">decoy</span>
+          </button>
+          <button type="button" class="file" data-file="Lab-Notes.txt">
+            <span class="file-icon"></span>Lab-Notes.txt
+          </button>
+          <button type="button" class="file" data-file="Slides-Draft.pdf">
+            <span class="file-icon"></span>Slides-Draft.pdf
+          </button>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="presenter-view">
+          Presenter view: reveal the tripwire
+        </label>
+      </div>
+
+      <div class="views">
+        <article class="visitor" id="stage-visitor-pane">
+          <h2 class="surface-title">Visitor sees</h2>
+          <div id="stage-visitor" aria-live="polite">
+            <p class="surface-note">Five ordinary files. Open one.</p>
+          </div>
+        </article>
+        <article class="defender" id="stage-defender-pane">
+          <h2 class="surface-title">Defender sees</h2>
+          <div id="stage-defender" aria-live="polite">
+            <p class="surface-note">Nothing yet. A tripwire is silent until it is touched.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="decoys">
+    <h2>Four ways to plant a trap</h2>
+    <p class="intro">Each decoy carries one unique URL. The highlighted part is the tripwire.</p>
+
+    <div class="kind-tabs" id="kind-tabs" role="tablist" aria-label="Decoy type"></div>
+
+    <div class="kind-panel" id="kind-panel" role="tabpanel">
+      <div class="artifact">
+        <div class="pane-head">
+          <h3 id="artifact-name"></h3>
+        </div>
+        <pre class="snippet" id="artifact-content"></pre>
+        <p class="surface-note" id="artifact-hint"></p>
+      </div>
+
+      <div class="outcome">
+        <article class="visitor" id="kind-visitor-pane">
+          <h3 class="surface-title">Visitor sees</h3>
+          <div id="kind-visitor"></div>
+        </article>
+        <article class="defender" id="kind-defender-pane">
+          <div class="pane-head">
+            <h3 class="surface-title">Defender sees</h3>
+            <button type="button" class="primary" id="trigger-hit">Trigger sample hit</button>
+          </div>
+          <p class="surface-note" id="kind-trip"></p>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr><th>UTC time</th><th>Decoy</th><th>Method</th><th>Chain hash</th></tr>
+              </thead>
+              <tbody id="kind-events" aria-live="polite"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="privacy">
+    <div class="split-head">
+      <div>
+        <h2>Store the signal, not the secret</h2>
+        <p class="intro">SQLite holds a digest that can recognize the token but cannot reveal it.</p>
+      </div>
+      <button type="button" class="primary" id="generate-token">Generate 32-byte token</button>
+    </div>
+
+    <div class="pipeline">
+      <span class="pipe-name">Raw token</span>
+      <output class="pipe-value" id="pipe-token"></output>
+      <span class="pipe-fate">Shown once, never in SQLite</span>
+      <span class="pipe-op">SHA-256 ↓</span>
+      <span class="pipe-name">traps.digest</span>
+      <output class="pipe-value digest" id="pipe-digest"></output>
+      <span class="pipe-fate kept">Stored, 32 bytes</span>
+    </div>
+
+    <div class="evidence">
+      <article class="visitor">
+        <h3 class="surface-title">Discarded from the request</h3>
+        <dl class="facts discarded" id="discarded"></dl>
+      </article>
+      <article class="defender">
+        <h3 class="surface-title">Kept in the <code>events</code> table</h3>
+        <dl class="facts" id="kept"></dl>
+        <p class="surface-note">
+          Exports show <code>observed</code> as <code>observed_utc</code>. The operator's review later
+          fills <code>reviewed</code>, <code>decision</code> and <code>note</code>.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <section class="chapter" id="chain">
+    <h2>Catching a modified database</h2>
+    <p class="intro">
+      <code>entry_hash = SHA-256(prev_hash || trap_id|observed|method)</code>, so each event seals
+      the one before it.
+    </p>
+
+    <div class="chain" id="chain-stage">
+      <svg class="wires" id="chain-wires" aria-hidden="true"></svg>
+      <ol class="blocks" id="chain-blocks"></ol>
+    </div>
+
+    <div class="verdict" id="verdict">
+      <p class="verdict-text" id="verdict-text" role="status"></p>
+      <p class="verdict-json"><span>GET /verify</span> <code id="verdict-json"></code></p>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="danger" id="tamper-method">Tamper with Event #2 (GET → HEAD)</button>
+      <button type="button" class="quiet" id="tamper-time">Shift its timestamp by 1 hour</button>
+      <button type="button" class="primary" id="restore-chain" disabled>Restore</button>
+    </div>
+    <p class="surface-note chain-scope">
+      The hash covers <code>trap_id</code>, <code>observed</code> and <code>method</code>. Review
+      decisions and notes sit outside it. The chain uses no secret key: it exposes an edited row, it
+      does not stop someone from rebuilding every hash.
+    </p>
+  </section>
+
+  <section class="chapter" id="defenses">
+    <h2>Built for a local lab</h2>
+
+    <div class="defense-columns">
+      <div>
+        <h3 class="column-title">Implemented protections</h3>
+        <dl class="protections">
+          <div>
+            <dt>Loopback-only guard</dt>
+            <dd>Listens on <code>127.0.0.1</code>. A non-loopback request gets HTTP <code>403</code>.</dd>
+          </div>
+          <div>
+            <dt>CSRF tokens</dt>
+            <dd>Every console <code>POST</code> must carry the session token, or it gets <code>403</code>.</dd>
+          </div>
+          <div>
+            <dt>Login lockout</dt>
+            <dd>The 5th wrong key returns HTTP <code>429</code> and locks login for 60 seconds.</dd>
+          </div>
+          <div>
+            <dt>Atomic writes</dt>
+            <dd><code>BEGIN IMMEDIATE</code> keeps simultaneous hits in one ordered chain.</dd>
+          </div>
+          <div>
+            <dt>Strict headers</dt>
+            <dd>CSP <code>default-src 'self'</code> and <code>Referrer-Policy: no-referrer</code>.</dd>
+          </div>
+          <div>
+            <dt>One-time reveal</dt>
+            <dd>The raw URL appears once, and the decoy file downloads once.</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="limits-column">
+        <h3 class="column-title">Clear limitations</h3>
+        <ul class="limits">
+          <li>
+            <strong>A dormant file gives no signal.</strong>
+            Copy a decoy without using its link and nothing is logged.
+          </li>
+          <li>
+            <strong>Link previews can trip the wire.</strong>
+            Chat apps may send <code>HEAD</code> on their own, so each hit needs review.
+          </li>
+          <li>
+            <strong>A hit proves a request, not a person.</strong>
+            It says which decoy was touched and when, never who did it.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="end">
+    <h2>Now trip it yourself.</h2>
+    <svg class="end-wire" id="end-wire" aria-hidden="true"></svg>
+    <a class="button primary large" id="open-sandbox" href="playground.html">Open interactive sandbox</a>
+  </section>
+</main>
+
+<dialog id="about" aria-labelledby="about-title">
+  <h2 id="about-title">About this demo</h2>
+  <p>
+    Everything here runs inside this page. No server is contacted and nothing is saved. The tokens are
+    random, the timestamps are UTC and every hash is real SHA-256.
+  </p>
+  <p>
+    The real project is a Flask and SQLite console at <code>http://127.0.0.1:5182/</code>. This
+    simulation follows its rules from <code>app.py</code>, <code>storage.py</code>,
+    <code>decoys.py</code> and <code>schema.sql</code>.
+  </p>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+
+<script src="js/sha256.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/view.js"></script>
+<script src="js/wire.js"></script>
+<script src="js/deck.js"></script>
+</body>
+</html>
